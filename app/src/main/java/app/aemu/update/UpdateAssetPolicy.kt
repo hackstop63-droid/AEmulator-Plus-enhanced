@@ -1,10 +1,9 @@
 package app.aemu.update
 
-/** Sunset modification, 2026-10-02: never cross-install distribution variants.
- * Modified for AEmulator Plus, 2026-10-04: single package, app.aemu.plus; no clone. GPL-3.0; see NOTICE.md. */
+/** Never cross-install distribution variants. The Enhanced fork uses a distinct package and is not updated with upstream APKs. */
 object UpdateAssetPolicy {
-    const val PACKAGE = "app.aemu.plus"
+    const val UPSTREAM_PACKAGE = "app.aemu.plus"
 
     fun matches(name: String, applicationId: String): Boolean =
-        applicationId == PACKAGE && name.endsWith("-$PACKAGE.apk", ignoreCase = true)
+        applicationId == UPSTREAM_PACKAGE && name.endsWith("-$UPSTREAM_PACKAGE.apk", ignoreCase = true)
 }

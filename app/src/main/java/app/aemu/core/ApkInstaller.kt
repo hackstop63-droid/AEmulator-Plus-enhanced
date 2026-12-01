@@ -9,6 +9,7 @@ package app.aemu.core
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import app.aemu.R
 import org.json.JSONObject
@@ -37,16 +38,29 @@ class ApkInstaller(private val ctx: Context, private val vm: GuestVm) {
     fun installUri(uri: Uri, say: (String) -> Unit): String {
         val card = Sdcard.hostDir(vm.paths) ?: return ctx.getString(R.string.m_failed)
         val copy = if (uri.scheme == "file") null else File(ctx.cacheDir, "aemu-picked.tmp")
+        val startedAt = SystemClock.elapsedRealtime()
+        log("request started (scheme=${uri.scheme ?: "unknown"})")
         try {
             val local = if (copy == null) File(uri.path ?: return ctx.getString(R.string.m_failed)) else copy
             if (copy != null) {
+                val copyStartedAt = SystemClock.elapsedRealtime()
+                log("copying selected APK or bundle")
                 val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> copy.outputStream().use { o -> i.copyTo(o) } } }.isSuccess
-                if (!ok) return ctx.getString(R.string.m_failed)
+                if (!ok) {
+                    log("source copy failed after ${SystemClock.elapsedRealtime() - copyStartedAt} ms")
+                    return ctx.getString(R.string.m_failed)
+                }
+                log("source copy complete: ${copy.length()} bytes in ${SystemClock.elapsedRealtime() - copyStartedAt} ms")
             }
             val bundle = runCatching {
                 ZipFile(local).use { z -> z.getEntry("AndroidManifest.xml") == null && z.entries().asSequence().any { it.name.endsWith(".apk", true) } }
             }.getOrDefault(false)
-            return if (bundle) installBundle(local, card, displayName(uri), say) else installPlain(local, card, displayName(uri))
+            val name = displayName(uri)
+            log("input ready: bundle=$bundle, bytes=${local.length()}")
+            return if (bundle) installBundle(local, card, name, say) else installPlain(local, card, name)
+        } catch (e: Exception) {
+            log("request failed after ${SystemClock.elapsedRealtime() - startedAt} ms: ${e.javaClass.simpleName}: ${e.message}")
+            return ctx.getString(R.string.m_failed)
         } finally {
             copy?.delete()
             File(card, STAGE).deleteRecursively()
@@ -165,8 +179,10 @@ class ApkInstaller(private val ctx: Context, private val vm: GuestVm) {
     private fun installStaged(staged: List<File>): String {
         val guestDir = vm.img.sdcardPath.trimEnd('/') + "/" + STAGE
         val cmd = if (staged.size == 1) "pm install ${vm.pmInstallFlags} " + sq("$guestDir/0.apk") else sessionScript(guestDir, staged)
+        val startedAt = SystemClock.elapsedRealtime()
+        log("package-manager install started: files=${staged.size}, bytes=${staged.sumOf { it.length() }}, api=${vm.img.api}")
         val out = runCatching { vm.guestShell(cmd, 900_000) }.getOrElse { it.toString() }
-        log("pm output: ${out.trim().take(600)}")
+        log("package-manager install finished in ${SystemClock.elapsedRealtime() - startedAt} ms: ${out.trim().take(600)}")
         return out
     }
 

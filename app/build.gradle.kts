@@ -51,15 +51,17 @@ tasks.named("preBuild") { dependsOn(packEngines) }
 android {
     namespace = "app.aemu"
     compileSdk = 36
+    compileSdkMinor = 1
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "app.aemu.plus" // Modified for AEmulator Plus, 2026-10-04: single variant, no clone
+        applicationId = "app.aemu.plus.enhanced"
         minSdk = 26
         // 28: гостевые бинарники запускаются из каталога данных приложения (W^X для targetSdk>=29)
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 28
-        versionCode = 318
-        versionName = "0.0.0.3.18" // <AEmulator base>.<Plus release>
+        versionCode = 1
+        versionName = "0.1.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
